@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[WIP] Cross-network egress gateway — Jacek Ewertowski</title>
+<meta name="description" content="Current sidecar mode for cross-network egress through an east-west gateway.">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --blue:#2563eb; --blue-bg:#eff5ff; --teal:#0d9488; --teal-bg:#ecfbf7;
+    --violet:#7c3aed; --violet-bg:#f4f0fe; --amber:#b45309; --amber-bg:#fff7ec;
+    --red:#c2410c; --red-strong:#b91c1c; --red-bg:#fdecec; --green:#15803d; --green-bg:#eaf7ef;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 28px 64px;background:var(--bg);color:var(--ink);
+       font:15px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1380px;margin:0 auto}
+  header{margin-bottom:22px}
+  h1{font-size:26px;line-height:1.25;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0;max-width:78ch}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:22px;
+        box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .card.flush{padding:14px}
+  h2{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:700}
+  svg{display:block;width:100%;height:auto}
+  ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+  ol.steps li{position:relative;padding:0 0 14px 42px;counter-increment:s}
+  ol.steps li:last-child{padding-bottom:0}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;
+    background:#1e293b;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:#f1f5f9;border-radius:4px;padding:1px 5px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font-size:12.5px;color:#334155}
+  .legend span{display:inline-flex;align-items:center;gap:8px}
+  .sw{width:26px;height:0;border-top-width:2.5px;border-top-style:solid;display:inline-block}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin:0 0 18px}
+  .crumbs a{color:var(--muted);text-decoration:none;font-weight:600}
+  .crumbs a:hover{color:var(--ink);text-decoration:underline}
+  .crumbs .sep{color:#cbd5e1}
+  .crumbs .here{color:#334155;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="crumbs">
+  <a href="/">Home</a><span class="sep">/</span><a href="/istio-proposals/">Istio proposals</a><span class="sep">/</span><span class="here">[WIP] Cross-network egress gateway</span>
+</nav>
+
+<header>
+  <h1>Multi-cluster network traffic flow</h1>
+  <p class="sub">Kubernetes clusters and Envoy cluster configs are different concepts. The <code>client</code> Pod contains
+  both the <code>app</code> container and the <code>istio-proxy</code> sidecar; Envoy’s internal <code>httpbin</code>
+  cluster config load-balances over two local Pod IPs and one remote east-west gateway IP.</p>
+</header>
+
+<div class="card flush">
+<svg viewBox="0 0 1340 680" role="img" aria-label="Multi-cluster network traffic with the client pod containing app and istio-proxy containers; Envoy's httpbin cluster config routes to local pods or a remote east-west gateway">
+  <style>
+    .colhdr{font:700 11px ui-sans-serif,system-ui,sans-serif;fill:#94a3b8;letter-spacing:1.1px}
+    .nsttl{font:700 12px ui-sans-serif,system-ui,sans-serif;fill:#475569;letter-spacing:.3px}
+    .bt{font:700 16px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+    .bs{font:400 11px ui-sans-serif,system-ui,sans-serif;fill:#64748b}
+    .row{font:400 11px ui-sans-serif,system-ui,sans-serif;fill:#334155}
+    .mono{font:400 10px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#334155}
+    .lbl{font:600 10.5px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .lblmono{font:400 10px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#64748b}
+    .num{font:700 11px ui-sans-serif,system-ui,sans-serif;fill:#ffffff}
+  </style>
+  <defs>
+    <marker id="aBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="aTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0d9488"/></marker>
+    <marker id="aViolet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+    <marker id="aAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1340" height="680" fill="#ffffff" rx="10"/>
+  <text class="colhdr" x="455" y="34" text-anchor="middle">CLUSTER-1 · KUBERNETES CLUSTER</text>
+  <text class="colhdr" x="1115" y="34" text-anchor="middle">CLUSTER-2 · KUBERNETES CLUSTER</text>
+
+  <!-- CLUSTER-1 -->
+  <rect x="40" y="70" width="830" height="500" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M40 102 H870" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="40" y="70" width="830" height="32" rx="12" fill="#eef2f7"/>
+  <rect x="40" y="90" width="830" height="12" fill="#eef2f7"/>
+  <text class="nsttl" x="60" y="91">CLUSTER-1 · Kubernetes Cluster</text>
+
+  <rect x="60" y="125" width="790" height="425" rx="10" fill="#ffffff" stroke="#d7dee8" stroke-width="1.3"/>
+  <text class="lbl" x="80" y="150">APPS · Namespace</text>
+
+  <rect x="80" y="168" width="750" height="195" rx="12" fill="#eff5ff" stroke="#93b4f5" stroke-width="1.5"/>
+  <text class="lbl" x="100" y="193">client · Pod</text>
+
+  <rect x="100" y="210" width="155" height="120" rx="10" fill="#ffffff" stroke="#93b4f5" stroke-width="1.3"/>
+  <text class="bt" x="118" y="238">app</text>
+  <text class="bs" x="118" y="256">Container</text>
+  <path d="M118 266 H237" stroke="#dbe6fb"/>
+  <text class="row" x="118" y="286">▪ source workload</text>
+  <text class="row" x="118" y="302">▪ calls httpbin</text>
+
+  <rect x="350" y="180" width="455" height="165" rx="12" fill="#f4f0fe" stroke="#b49df0" stroke-width="1.5"/>
+  <text class="lbl" x="370" y="205">istio-proxy · Sidecar Container</text>
+  <rect x="370" y="218" width="415" height="105" rx="10" fill="#faf9fe" stroke="#b49df0" stroke-width="1.2"/>
+  <text class="bt" x="390" y="244" font-size="13">Envoy Cluster Config: httpbin</text>
+  <rect x="390" y="260" width="111.667" height="48" rx="8" fill="#ecfbf7" stroke="#5fc8b4" stroke-width="1.4"/>
+  <text class="lbl" x="445.833" y="279" text-anchor="middle">endpoint</text>
+  <text class="lblmono" x="445.833" y="294" text-anchor="middle">httpbin-1</text>
+  <rect x="521.667" y="260" width="111.667" height="48" rx="8" fill="#ecfbf7" stroke="#5fc8b4" stroke-width="1.4"/>
+  <text class="lbl" x="577.5" y="279" text-anchor="middle">endpoint</text>
+  <text class="lblmono" x="577.5" y="294" text-anchor="middle">httpbin-2</text>
+  <rect x="653.333" y="260" width="111.667" height="48" rx="8" fill="#fff7ec" stroke="#f0cf9a" stroke-width="1.4"/>
+  <text class="lbl" x="709.167" y="279" text-anchor="middle">endpoint</text>
+  <text class="lblmono" x="709.167" y="294" text-anchor="middle">east-west gw</text>
+
+  <rect x="80" y="385" width="750" height="145" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text class="lbl" x="100" y="410">HTTPBIN · Service</text>
+  <rect x="100" y="425" width="340" height="72" rx="10" fill="#ecfbf7" stroke="#5fc8b4" stroke-width="1.5"/>
+  <text class="bt" x="120" y="453">httpbin-1</text>
+  <text class="bs" x="120" y="471">Pod — local endpoint</text>
+  <rect x="470" y="425" width="340" height="72" rx="10" fill="#ecfbf7" stroke="#5fc8b4" stroke-width="1.5"/>
+  <text class="bt" x="490" y="453">httpbin-2</text>
+  <text class="bs" x="490" y="471">Pod — local endpoint</text>
+
+  <!-- CLUSTER-2 -->
+  <rect x="890" y="70" width="450" height="500" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M890 102 H1340" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="890" y="70" width="450" height="32" rx="12" fill="#eef2f7"/>
+  <rect x="890" y="90" width="450" height="12" fill="#eef2f7"/>
+  <text class="nsttl" x="910" y="91">CLUSTER-2 · Kubernetes Cluster</text>
+
+  <rect x="910" y="125" width="410" height="220" rx="10" fill="#ffffff" stroke="#d7dee8" stroke-width="1.3"/>
+  <text class="lbl" x="930" y="150">ISTIO-SYSTEM · Namespace</text>
+  <rect x="930" y="170" width="370" height="160" rx="10" fill="#fff7ec" stroke="#f0cf9a" stroke-width="1.5"/>
+  <text class="bt" x="950" y="198">east-west gateway</text>
+  <text class="bs" x="950" y="216">Cross-network ingress</text>
+  <path d="M950 226 H1280" stroke="#f3dfc1"/>
+  <text class="row" x="950" y="246">▪ AUTO_PASSTHROUGH</text>
+  <text class="row" x="950" y="262">▪ SNI-DNAT routing</text>
+
+  <rect x="910" y="363" width="410" height="187" rx="10" fill="#ffffff" stroke="#d7dee8" stroke-width="1.3"/>
+  <text class="lbl" x="930" y="377">APPS · Namespace</text>
+  <rect x="930" y="383" width="370" height="147" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text class="lbl" x="950" y="408">HTTPBIN · Service</text>
+  <rect x="950" y="425" width="330" height="72" rx="10" fill="#ecfbf7" stroke="#5fc8b4" stroke-width="1.5"/>
+  <text class="bt" x="970" y="453">httpbin-3</text>
+  <text class="bs" x="970" y="471">Pod — remote endpoint</text>
+
+  <!-- client app -> istio-proxy -->
+  <path d="M255 275 H350" stroke="#2563eb" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <circle cx="302" cy="253" r="9.5" fill="#2563eb"/><text class="num" x="302" y="257" text-anchor="middle">1</text>
+  <text class="lbl" x="302" y="222" text-anchor="middle" fill="#2563eb">httpbin:8000</text>
+
+  <!-- Envoy endpoints -> cluster 1 pods -->
+  <path d="M445.833 308 C445.833 360 270 370 270 425" stroke="#0d9488" stroke-width="2" fill="none" marker-end="url(#aTeal)"/>
+  <circle cx="370" cy="370" r="9.5" fill="#0d9488"/><text class="num" x="370" y="374" text-anchor="middle">2</text>
+  <text class="lbl" x="390" y="370" fill="#0d9488">in-cluster</text>
+  <path d="M577.5 308 C577.5 360 640 370 640 425" stroke="#0d9488" stroke-width="2" fill="none" marker-end="url(#aTeal)"/>
+  <circle cx="620" cy="370" r="9.5" fill="#0d9488"/><text class="num" x="620" y="374" text-anchor="middle">3</text>
+  <text class="lbl" x="640" y="370" fill="#0d9488">in-cluster</text>
+
+  <!-- Envoy east-west IP -> east-west gateway -> remote pod -->
+  <path d="M765 284 C850 284 870 250 930 250" stroke="#7c3aed" stroke-width="2.5" fill="none" marker-end="url(#aViolet)"/>
+  <circle cx="850" cy="262" r="9.5" fill="#7c3aed"/><text class="num" x="850" y="266" text-anchor="middle">4</text>
+  <text class="lbl" x="850" y="241" text-anchor="middle" fill="#7c3aed">cross-network traffic</text>
+  <path d="M1115 330 V425" stroke="#b45309" stroke-width="2.5" fill="none" marker-end="url(#aAmber)"/>
+  <circle cx="1115" cy="377" r="9.5" fill="#b45309"/><text class="num" x="1115" y="381" text-anchor="middle">5</text>
+  <text class="lbl" x="1135" y="377">routed traffic</text>
+
+  <text class="lblmono" x="670" y="645" text-anchor="middle">Envoy load-balances across its httpbin upstream; this diagram shows possible paths rather than one selected request.</text>
+</svg>
+</div>
+
+<div class="card">
+  <h2>Legend</h2>
+  <div class="legend">
+    <span><i class="sw" style="border-color:#2563eb"></i> pod-local outbound interception</span>
+    <span><i class="sw" style="border-color:#0d9488"></i> local cluster traffic</span>
+    <span><i class="sw" style="border-color:#7c3aed"></i> cross-network traffic</span>
+    <span><i class="sw" style="border-color:#b45309"></i> routed traffic</span>
+    <span><i class="dot" style="background:#fff7ec;border:1px solid #f0cf9a"></i> cross-network endpoint</span>
+    <span><i class="dot" style="background:#ecfbf7;border:1px solid #5fc8b4"></i> httpbin Pod or endpoint</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Traffic path, step by step</h2>
+  <ol class="steps">
+    <li>The <code>app</code> container in the <code>client</code> Pod initiates an HTTP request to <code>httpbin</code>.</li>
+    <li>Pod-local interception over <code>localhost</code> or iptables sends the request to the <code>envoy</code> sidecar container.</li>
+    <li>Envoy selects one of three endpoints in its internal <code>httpbin</code> upstream cluster.</li>
+    <li>Endpoints 1 and 2 route in-cluster to <code>httpbin-1</code> and <code>httpbin-2</code>.</li>
+    <li>Endpoint 3 sends cross-network traffic to the east-west gateway in <code>CLUSTER-2</code>.</li>
+    <li>The gateway routes that traffic to <code>httpbin-3</code> through the remote <code>HTTPBIN</code> Service.</li>
+  </ol>
+</div>
+
+</div>
+</body>
+</html>
