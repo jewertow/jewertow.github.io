@@ -102,7 +102,10 @@ If you want to use cert-manager to generate the Istio CA certificate, apply the 
 If you prefer to provide your own CA certificate, skip this step and manually create a `kubernetes.io/tls` Secret named `cacerts` in the `global-mesh-policies` namespace with `tls.crt`, `tls.key`, and `ca.crt` keys.
 
 ```bash
-kubectl apply -f acm/service-mesh/certificates/
+kubectl apply -f \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/clusterissuer-selfsigned.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-root-ca.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-istio-ca.yaml
 ```
 
 Verify the certificates are ready:
@@ -156,7 +159,14 @@ EOF
 Apply all service mesh policies:
 
 ```bash
-kubectl apply -f acm/service-mesh/policies/
+kubectl apply -f \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/servicemeshoperator.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/ca-certificate.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/cni.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/control-plane.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/east-west-gateway.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/managed-service-account.yaml \
+  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/remote-secrets.yaml
 ```
 
 This creates the following policies in the `global-mesh-policies` namespace:
@@ -280,7 +290,7 @@ kubectl label managedcluster <cluster-2-name> app-version=v2
 Apply the ManagedClusterSetBinding, mesh-clusters Placement, and version-specific Placements that select clusters by `app-version` label:
 
 ```bash
-kubectl apply -f acm/applications/placement/
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/placement.yaml
 ```
 
 ### Step 10: Create the sample namespace
@@ -288,7 +298,7 @@ kubectl apply -f acm/applications/placement/
 Apply the namespace policy to create the `sample` namespace with Istio sidecar injection enabled on all mesh clusters:
 
 ```bash
-kubectl apply -f acm/applications/namespace/
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/namespace.yaml
 ```
 
 Verify policy compliance:
@@ -302,7 +312,7 @@ kubectl get policy sample-namespace -n sample-policies
 Apply the helloworld policies. This creates the helloworld Service on all mesh clusters, then deploys helloworld-v1 to v1 clusters and helloworld-v2 to v2 clusters:
 
 ```bash
-kubectl apply -f acm/applications/helloworld/
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/helloworld.yaml
 ```
 
 Verify policy compliance:
@@ -316,7 +326,7 @@ kubectl get policy -n sample-policies | grep helloworld
 Apply the curl policy to deploy the curl client on v1 clusters:
 
 ```bash
-kubectl apply -f acm/applications/curl/
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/curl.yaml
 ```
 
 Verify policy compliance:
