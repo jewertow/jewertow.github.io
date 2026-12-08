@@ -1,0 +1,60 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: service-export
+  namespace: global-mesh-policies
+  annotations:
+    policy.open-cluster-management.io/categories: CM Configuration Management
+    policy.open-cluster-management.io/standards: Istio Service Mesh
+    policy.open-cluster-management.io/controls: Service Discovery
+spec:
+  remediationAction: enforce
+  disabled: false
+  hubTemplateOptions:
+    serviceAccountName: mesh-federation
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: service-export
+        spec:
+          remediationAction: enforce
+          severity: high
+          pruneObjectBehavior: DeleteIfCreated
+          # Collect every hub ServiceEntry labelled for this cluster and expose exactly those
+          # hostnames on the east-west gateway. The Kubernetes Gateway blocks everything by
+          # default, so a hostname is reachable from other clusters only if it is listed here.
+          object-templates-raw: |
+            {{hub $hosts := list hub}}
+            {{hub range $export := (lookup "networking.istio.io/v1" "ServiceEntry" "global-mesh-policies" "" (printf "mesh.acm.io/export-from=%s" .ManagedClusterName)).items hub}}
+            {{hub $hosts = concat $hosts $export.spec.hosts hub}}
+            {{hub end hub}}
+            {{hub if $hosts hub}}
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: networking.istio.io/v1
+                kind: Gateway
+                metadata:
+                  name: cross-network-exports
+                  namespace: istio-system
+                spec:
+                  selector:
+                    istio.io/gateway-name: eastwestgateway
+                  servers:
+                    - port:
+                        number: 15443
+                        name: tls
+                        protocol: TLS
+                      tls:
+                        mode: AUTO_PASSTHROUGH
+                      hosts: {{hub toRawJson $hosts hub}}
+            {{hub else hub}}
+            - complianceType: mustnothave
+              objectDefinition:
+                apiVersion: networking.istio.io/v1
+                kind: Gateway
+                metadata:
+                  name: cross-network-exports
+                  namespace: istio-system
+            {{hub end hub}}

@@ -1,0 +1,73 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: remote-networks
+  namespace: global-mesh-policies
+  annotations:
+    policy.open-cluster-management.io/categories: CM Configuration Management
+    policy.open-cluster-management.io/standards: Istio Service Mesh
+    policy.open-cluster-management.io/controls: Gateway Management
+spec:
+  remediationAction: enforce
+  disabled: false
+  hubTemplateOptions:
+    serviceAccountName: mesh-federation
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: remote-networks
+        spec:
+          remediationAction: enforce
+          severity: high
+          pruneObjectBehavior: DeleteIfCreated
+          # For every *other* mesh cluster, teach the local control plane how to reach that
+          # cluster's network: an istio-remote Gateway holding the peer's east-west gateway
+          # address, and one WorkloadEntry that stands in for "some endpoint over there".
+          # Imported ServiceEntries select that WorkloadEntry by label, so a cluster needs
+          # one WorkloadEntry per peer network, not one per imported service.
+          object-templates-raw: |
+            {{hub $self := .ManagedClusterName hub}}
+            {{hub range $peer := (lookup "cluster.open-cluster-management.io/v1" "ManagedCluster" "" "" "meshID=global-mesh").items hub}}
+            {{hub $address := "" hub}}
+            {{hub range $claim := (dig "status" "clusterClaims" (list) $peer) hub}}
+            {{hub if eq $claim.name "eastwest-gateway.istio.io" hub}}{{hub $address = $claim.value hub}}{{hub end hub}}
+            {{hub end hub}}
+            {{hub if and (ne $peer.metadata.name $self) (ne $address "") hub}}
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: gateway.networking.k8s.io/v1
+                kind: Gateway
+                metadata:
+                  name: istio-remote-{{hub $peer.metadata.name hub}}
+                  namespace: istio-system
+                  labels:
+                    topology.istio.io/network: network-{{hub $peer.metadata.name hub}}
+                spec:
+                  gatewayClassName: istio-remote
+                  addresses:
+                    - type: IPAddress
+                      value: {{hub $address hub}}
+                  listeners:
+                    - name: cross-network
+                      port: 15443
+                      protocol: TLS
+                      tls:
+                        mode: Passthrough
+                        options:
+                          gateway.istio.io/listener-protocol: auto-passthrough
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: networking.istio.io/v1
+                kind: WorkloadEntry
+                metadata:
+                  name: istio-remote-{{hub $peer.metadata.name hub}}
+                  namespace: istio-system
+                  labels:
+                    mesh.acm.io/network: network-{{hub $peer.metadata.name hub}}
+                    security.istio.io/tlsMode: istio
+                spec:
+                  network: network-{{hub $peer.metadata.name hub}}
+            {{hub end hub}}
+            {{hub end hub}}

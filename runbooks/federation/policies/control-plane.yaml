@@ -1,0 +1,58 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: control-plane
+  namespace: global-mesh-policies
+  annotations:
+    policy.open-cluster-management.io/categories: CM Configuration Management
+    policy.open-cluster-management.io/standards: Istio Service Mesh
+    policy.open-cluster-management.io/controls: Istio Installation
+spec:
+  remediationAction: enforce
+  disabled: false
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: control-plane
+        spec:
+          remediationAction: enforce
+          severity: high
+          object-templates:
+            - complianceType: MustHave
+              objectDefinition:
+                apiVersion: v1
+                kind: Namespace
+                metadata:
+                  name: istio-system
+                  labels:
+                    topology.istio.io/network: 'network-{{hub .ManagedClusterName hub}}'
+            - complianceType: MustHave
+              objectDefinition:
+                apiVersion: sailoperator.io/v1
+                kind: Istio
+                metadata:
+                  name: default
+                spec:
+                  version: v1.30-latest
+                  namespace: istio-system
+                  updateStrategy:
+                    type: InPlace
+                  values:
+                    meshConfig:
+                      accessLogFile: /dev/stdout
+                      defaultConfig:
+                        proxyMetadata:
+                          # Required so that clients can resolve imported hostnames that have
+                          # no local Kubernetes Service backing them.
+                          ISTIO_META_DNS_CAPTURE: "true"
+                    pilot:
+                      env:
+                        # Assigns a virtual IP to every ServiceEntry without a user-supplied
+                        # address, which is what DNS capture hands back to the client.
+                        PILOT_ENABLE_IP_AUTOALLOCATE: "true"
+                    global:
+                      multiCluster:
+                        clusterName: 'cluster-{{hub .ManagedClusterName hub}}'
+                      network: 'network-{{hub .ManagedClusterName hub}}'

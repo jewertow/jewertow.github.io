@@ -1,0 +1,99 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: backend
+  namespace: sample-policies
+  annotations:
+    policy.open-cluster-management.io/categories: CM Configuration Management
+    policy.open-cluster-management.io/standards: Istio Service Mesh
+    policy.open-cluster-management.io/controls: Application Management
+spec:
+  remediationAction: enforce
+  disabled: false
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: backend
+        spec:
+          remediationAction: enforce
+          severity: high
+          object-templates:
+            - complianceType: MustHave
+              objectDefinition:
+                apiVersion: v1
+                kind: Namespace
+                metadata:
+                  name: backend
+                  labels:
+                    istio-injection: enabled
+            - complianceType: MustHave
+              objectDefinition:
+                apiVersion: v1
+                kind: ServiceAccount
+                metadata:
+                  name: helloworld
+                  namespace: backend
+            - complianceType: MustHave
+              objectDefinition:
+                apiVersion: v1
+                kind: Service
+                metadata:
+                  name: helloworld
+                  namespace: backend
+                  labels:
+                    app: helloworld
+                    service: helloworld
+                spec:
+                  ports:
+                    - port: 5000
+                      name: http
+                  selector:
+                    app: helloworld
+            - complianceType: MustHave
+              objectDefinition:
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: helloworld-v1
+                  namespace: backend
+                  labels:
+                    app: helloworld
+                    version: v1
+                spec:
+                  replicas: 1
+                  selector:
+                    matchLabels:
+                      app: helloworld
+                      version: v1
+                  template:
+                    metadata:
+                      labels:
+                        app: helloworld
+                        version: v1
+                    spec:
+                      serviceAccountName: helloworld
+                      containers:
+                        - name: helloworld
+                          image: registry.istio.io/release/examples-helloworld-v1:1.0
+                          resources:
+                            requests:
+                              cpu: "100m"
+                          imagePullPolicy: IfNotPresent
+                          ports:
+                            - containerPort: 5000
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata:
+  name: backend-clusters-backend
+  namespace: sample-policies
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: backend-clusters
+subjects:
+  - apiGroup: policy.open-cluster-management.io
+    kind: Policy
+    name: backend

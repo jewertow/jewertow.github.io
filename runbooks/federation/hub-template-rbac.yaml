@@ -1,0 +1,75 @@
+# Hub cluster templates are restricted to namespaced objects in the policy's own namespace
+# plus the ManagedCluster the policy is being propagated to. The federation policies need to
+# list every mesh cluster and read the export catalogue, so they resolve their templates as
+# this ServiceAccount instead (spec.hubTemplateOptions.serviceAccountName).
+#
+# The ServiceAccount must live in the same namespace as the policies.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mesh-federation
+  namespace: global-mesh-policies
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mesh-federation-hub-templates
+rules:
+  - apiGroups:
+      - cluster.open-cluster-management.io
+    resources:
+      - managedclusters
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mesh-federation-hub-templates
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mesh-federation-hub-templates
+subjects:
+  - kind: ServiceAccount
+    name: mesh-federation
+    namespace: global-mesh-policies
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mesh-federation-hub-templates
+  namespace: global-mesh-policies
+rules:
+  - apiGroups:
+      - networking.istio.io
+    resources:
+      - serviceentries
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - cluster.open-cluster-management.io
+    resources:
+      - placementdecisions
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mesh-federation-hub-templates
+  namespace: global-mesh-policies
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mesh-federation-hub-templates
+subjects:
+  - kind: ServiceAccount
+    name: mesh-federation
+    namespace: global-mesh-policies

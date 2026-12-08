@@ -1,0 +1,43 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: gateway-address
+  namespace: global-mesh-policies
+  annotations:
+    policy.open-cluster-management.io/categories: CM Configuration Management
+    policy.open-cluster-management.io/standards: Istio Service Mesh
+    policy.open-cluster-management.io/controls: Gateway Management
+spec:
+  remediationAction: enforce
+  disabled: false
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: gateway-address
+        spec:
+          remediationAction: enforce
+          severity: high
+          pruneObjectBehavior: DeleteIfCreated
+          # This is a managed cluster template: the lookup runs on the spoke, against the
+          # spoke's own API server, and publishes the result upward as a ClusterClaim. The
+          # klusterlet syncs ClusterClaims into ManagedCluster.status.clusterClaims on the
+          # hub, which is how `remote-networks` learns each peer's gateway address.
+          object-templates-raw: |
+            {{- $svc := (lookup "v1" "Service" "istio-system" "eastwestgateway-istio") }}
+            {{- $ingress := dig "status" "loadBalancer" "ingress" (list) $svc }}
+            {{- $ip := "" }}
+            {{- if $ingress }}
+            {{- $ip = dig "ip" "" (index $ingress 0) }}
+            {{- end }}
+            {{- if $ip }}
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: cluster.open-cluster-management.io/v1alpha1
+                kind: ClusterClaim
+                metadata:
+                  name: eastwest-gateway.istio.io
+                spec:
+                  value: {{ $ip }}
+            {{- end }}

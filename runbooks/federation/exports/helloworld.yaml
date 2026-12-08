@@ -1,0 +1,35 @@
+# One hub ServiceEntry describes one exported service for the whole fleet.
+#
+# Nothing reconciles this object. The hub only needs the ServiceEntry CRD installed; there is
+# no istiod on the hub and no controller watching it. The `service-export` and `service-import`
+# policies read it through hub cluster templates and derive the per-cluster Istio configuration.
+#
+# Replace <backend-cluster> with the name of the ManagedCluster that runs helloworld.
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: helloworld-backend
+  namespace: global-mesh-policies
+  labels:
+    # The cluster that owns the service. Its east-west gateway starts advertising
+    # spec.hosts, and the service is never imported back into this cluster.
+    mesh.acm.io/export-from: <backend-cluster>
+  annotations:
+    # Clusters selected by this Placement (in global-mesh-policies) get a local
+    # ServiceEntry for the hosts below.
+    mesh.acm.io/import-placement: frontend-clusters
+    # Used to build the expected SPIFFE identity of the server:
+    #   spiffe://cluster.local/ns/<source-namespace>/sa/<service-account>
+    mesh.acm.io/source-namespace: backend
+    mesh.acm.io/service-account: helloworld
+spec:
+  hosts:
+    - helloworld.backend.svc.cluster.local
+  location: MESH_INTERNAL
+  resolution: STATIC
+  ports:
+    # Ports are what the client connects to. Do not set targetPort here: importing
+    # clusters reach the workload through the east-west gateway, not directly.
+    - number: 5000
+      name: http
+      protocol: HTTP

@@ -1,0 +1,59 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: service-import
+  namespace: global-mesh-policies
+  annotations:
+    policy.open-cluster-management.io/categories: CM Configuration Management
+    policy.open-cluster-management.io/standards: Istio Service Mesh
+    policy.open-cluster-management.io/controls: Service Discovery
+spec:
+  remediationAction: enforce
+  disabled: false
+  hubTemplateOptions:
+    serviceAccountName: mesh-federation
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: service-import
+        spec:
+          remediationAction: enforce
+          severity: high
+          pruneObjectBehavior: DeleteIfCreated
+          # Walk the hub catalogue and, for every entry whose import Placement selects this
+          # cluster, derive a local ServiceEntry. The hub object is not copied: resolution,
+          # location, the workloadSelector pointing at the peer network's WorkloadEntry and
+          # the expected SPIFFE identity are all set here.
+          object-templates-raw: |
+            {{hub $self := .ManagedClusterName hub}}
+            {{hub range $export := (lookup "networking.istio.io/v1" "ServiceEntry" "global-mesh-policies" "").items hub}}
+            {{hub $labels := default (dict) $export.metadata.labels hub}}
+            {{hub $annotations := default (dict) $export.metadata.annotations hub}}
+            {{hub $source := dig "mesh.acm.io/export-from" "" $labels hub}}
+            {{hub $placement := dig "mesh.acm.io/import-placement" "" $annotations hub}}
+            {{hub $selected := false hub}}
+            {{hub range $decisions := (lookup "cluster.open-cluster-management.io/v1beta1" "PlacementDecision" "global-mesh-policies" "" (printf "cluster.open-cluster-management.io/placement=%s" $placement)).items hub}}
+            {{hub range $decision := (dig "status" "decisions" (list) $decisions) hub}}
+            {{hub if eq $decision.clusterName $self hub}}{{hub $selected = true hub}}{{hub end hub}}
+            {{hub end hub}}
+            {{hub end hub}}
+            {{hub if and $selected (ne $source "") (ne $source $self) hub}}
+            {{hub $spec := deepCopy $export.spec hub}}
+            {{hub $setLocation := set $spec "location" "MESH_INTERNAL" hub}}
+            {{hub $setResolution := set $spec "resolution" "STATIC" hub}}
+            {{hub $setSelector := set $spec "workloadSelector" (dict "labels" (dict "mesh.acm.io/network" (printf "network-%s" $source))) hub}}
+            {{hub $setIdentity := set $spec "subjectAltNames" (list (printf "spiffe://cluster.local/ns/%s/sa/%s" (dig "mesh.acm.io/source-namespace" "" $annotations) (dig "mesh.acm.io/service-account" "" $annotations))) hub}}
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: networking.istio.io/v1
+                kind: ServiceEntry
+                metadata:
+                  name: {{hub $export.metadata.name hub}}
+                  namespace: istio-system
+                  labels:
+                    mesh.acm.io/imported-from: {{hub $source hub}}
+                spec: {{hub toRawJson $spec hub}}
+            {{hub end hub}}
+            {{hub end hub}}
