@@ -103,9 +103,9 @@ If you prefer to provide your own CA certificate, skip this step and manually cr
 
 ```bash
 kubectl apply \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/clusterissuer-selfsigned.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-root-ca.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-istio-ca.yaml
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/certificates/clusterissuer-selfsigned.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/certificates/certificate-root-ca.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/certificates/certificate-istio-ca.yaml
 ```
 
 Verify the certificates are ready:
@@ -160,13 +160,13 @@ Apply all service mesh policies:
 
 ```bash
 kubectl apply \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/servicemeshoperator.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/ca-certificate.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/cni.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/control-plane.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/east-west-gateway.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/managed-service-account.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/remote-secrets.yaml
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/servicemeshoperator.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/ca-certificate.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/cni.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/control-plane.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/east-west-gateway.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/managed-service-account.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/service-mesh/policies/remote-secrets.yaml
 ```
 
 This creates the following policies in the `global-mesh-policies` namespace:
@@ -290,7 +290,7 @@ kubectl label managedcluster <cluster-2-name> app-version=v2
 Apply the ManagedClusterSetBinding, mesh-clusters Placement, and version-specific Placements that select clusters by `app-version` label:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/placement.yaml
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/applications/placement.yaml
 ```
 
 ### Step 10: Create the sample namespace
@@ -298,7 +298,7 @@ kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/r
 Apply the namespace policy to create the `sample` namespace with Istio sidecar injection enabled on all mesh clusters:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/namespace.yaml
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/applications/namespace.yaml
 ```
 
 Verify policy compliance:
@@ -312,7 +312,7 @@ kubectl get policy sample-namespace -n sample-policies
 Apply the helloworld policies. This creates the helloworld Service on all mesh clusters, then deploys helloworld-v1 to v1 clusters and helloworld-v2 to v2 clusters:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/helloworld.yaml
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/applications/helloworld.yaml
 ```
 
 Verify policy compliance:
@@ -326,7 +326,7 @@ kubectl get policy -n sample-policies | grep helloworld
 Apply the curl policy to deploy the curl client on v1 clusters:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/applications/curl.yaml
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/applications/curl.yaml
 ```
 
 Verify policy compliance:
