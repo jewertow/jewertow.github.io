@@ -4,287 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scalable multi-cluster Istio with ACM policies — Jacek Ewertowski</title>
-<meta name="description" content="Use ACM Governance policies to apply Istio once, then scale a multi-primary mesh to any number of clusters by adding a label.">
+<meta name="description" content="The original README for scaling multi-primary Istio meshes with ACM Governance policies.">
 <link rel="stylesheet" href="/assets/site.css">
-<script src="/assets/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 </head>
 <body>
 <div class="wrap">
 
 <nav class="crumbs">
-  <a href="/">Home</a><span class="sep">/</span><span class="here">Scalable multi-cluster Istio with ACM policies</span>
+  <a href="/">Home</a><span class="sep">/</span><span class="here">Multi-cluster Istio with ACM</span>
 </nav>
 
-<header class="page-head">
-  <h1>Scalable multi-cluster Istio with ACM policies</h1>
-  <p class="sub">Simplify multi-cluster Istio deployment using ACM (Advanced Cluster Management)
-  Governance Framework. Apply a single set of policies once, then scale the mesh to any number of
-  clusters by adding a label.</p>
-</header>
-
-<main class="article">
-  <h2>The problem</h2>
-  <p>Deploying Istio in multi-primary mode requires repeating the same steps on every cluster:
-  install the operator, distribute the CA certificate, deploy CNI, configure the control plane, and
-  set up the east-west gateway. That alone is 5 operations per cluster. On top of that, each cluster
-  needs a remote secret for every other cluster so that control planes can discover services across
-  the mesh — that's <code>n * (n - 1)</code> operations.</p>
-
-  <table>
-    <thead>
-      <tr><th>Clusters</th><th>Per-cluster setup (5 * n)</th><th>Remote secrets (n * (n-1))</th><th>Total</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>2</td><td>10</td><td>2</td><td><strong>12</strong></td></tr>
-      <tr><td>3</td><td>15</td><td>6</td><td><strong>21</strong></td></tr>
-      <tr><td>100</td><td>500</td><td>9,900</td><td><strong>10,400</strong></td></tr>
-    </tbody>
-  </table>
-
-  <p>Adding or removing a single cluster requires touching every existing cluster to update remote
-  secrets — the operational cost grows quadratically.</p>
-
-  <div class="note">
-    <p><strong>This project reduces it to a constant:</strong> apply 7 policies once, then add or remove
-    clusters from the mesh by toggling a single label (<code>meshID: global-mesh</code>). The policies
-    handle everything automatically, including the <code>n * (n - 1)</code> remote secret distribution.</p>
-  </div>
-
-  <h2>Architecture</h2>
-  <section class="architecture" aria-label="ACM and Istio architecture diagram">
-    <div class="arch-group">
-      <h3>ACM hub cluster</h3>
-      <div class="arch-node hub">Hub<small>owns policies, placements, service accounts, and remote secrets</small></div>
-      <div class="arch-flow">
-        <div class="arch-columns">
-          <div>
-            <div class="arch-node spoke">spoke-policy-set<small>global-mesh-clusters placement</small></div>
-            <div class="arch-flow">
-              <div class="arch-node">servicemeshoperator</div>
-              <div class="arch-node">ca-certificate</div>
-              <div class="arch-node">cni</div>
-              <div class="arch-node">control-plane</div>
-              <div class="arch-node">east-west-gateway</div>
-            </div>
-          </div>
-          <div>
-            <div class="arch-node spoke">hub-policy-set<small>local-cluster placement</small></div>
-            <div class="arch-flow">
-              <div class="arch-node">managed-service-account</div>
-              <div class="arch-node">remote-secrets</div>
-            </div>
-          </div>
-          <div>
-            <div class="arch-node spoke">Managed clusters<small>selected by meshID=global-mesh</small></div>
-            <div class="arch-flow">
-              <div class="arch-node">Cluster 1</div>
-              <div class="arch-node">Cluster 2</div>
-              <div class="arch-node">Cluster N</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <h2>Demo</h2>
-  <h3>Prerequisites</h3>
-  <ul>
-    <li>OpenShift or Kubernetes cluster with ACM hub installed</li>
-    <li><code>kubectl</code> CLI configured to access the ACM hub cluster</li>
-    <li>Managed clusters imported into ACM</li>
-    <li>(Optional) cert-manager operator installed on the hub cluster — only required if you want to use
-    cert-manager to generate the Istio CA certificate (see Step 2). On OpenShift, install it via
-    OperatorHub by subscribing to the <code>openshift-cert-manager-operator</code> package.</li>
-  </ul>
-
-  <h3>Step 1: Create the policy namespace</h3>
-  <p>Create a namespace on the hub cluster to hold ACM policies:</p>
-  <pre><code class="language-bash">kubectl create namespace global-mesh-policies</code></pre>
-
-  <h3>Step 2 (optional): Create CA certificates with cert-manager</h3>
-  <p>If you want to use cert-manager to generate the Istio CA certificate, apply the cert-manager
-  resources. This creates a self-signed ClusterIssuer, a root CA Certificate/Issuer, and an
-  intermediate Istio CA Certificate. The resulting <code>cacerts</code> Secret will be used by the
-  <code>istio-ca-certificate</code> policy to distribute the CA to managed clusters.</p>
-  <p>If you prefer to provide your own CA certificate, skip this step and manually create a
-  <code>kubernetes.io/tls</code> Secret named <code>cacerts</code> in the
-  <code>global-mesh-policies</code> namespace with <code>tls.crt</code>, <code>tls.key</code>, and
-  <code>ca.crt</code> keys.</p>
-  <pre><code class="language-bash">kubectl apply -f acm/service-mesh/certificates/
-
-kubectl get certificates -n global-mesh-policies</code></pre>
-
-  <h3>Step 3: Create Placements and ManagedClusterSetBinding</h3>
-  <p>Create the ManagedClusterSetBinding and both Placements in a single command. The
-  ManagedClusterSetBinding grants the <code>global-mesh-policies</code> namespace access to the
-  <code>default</code> ManagedClusterSet. The <code>global-mesh-clusters</code> Placement selects
-  managed clusters labeled <code>meshID=global-mesh</code>. The <code>local-cluster</code>
-  Placement selects the hub cluster:</p>
-  <pre><code class="language-yaml">kubectl apply -f - &lt;&lt;EOF
-apiVersion: cluster.open-cluster-management.io/v1beta2
-kind: ManagedClusterSetBinding
-metadata:
-  name: default
-  namespace: global-mesh-policies
-spec:
-  clusterSet: default
----
-apiVersion: cluster.open-cluster-management.io/v1beta1
-kind: Placement
-metadata:
-  name: global-mesh-clusters
-  namespace: global-mesh-policies
-spec:
-  predicates:
-    - requiredClusterSelector:
-        labelSelector:
-          matchLabels:
-            meshID: global-mesh
----
-apiVersion: cluster.open-cluster-management.io/v1beta1
-kind: Placement
-metadata:
-  name: local-cluster
-  namespace: global-mesh-policies
-spec:
-  predicates:
-    - requiredClusterSelector:
-        labelSelector:
-          matchLabels:
-            name: local-cluster
-EOF</code></pre>
-
-  <h3>Step 4: Apply all policies</h3>
-  <p>Apply all service mesh policies:</p>
-  <pre><code class="language-bash">kubectl apply -f acm/service-mesh/policies/</code></pre>
-  <p>This creates the following policies in the <code>global-mesh-policies</code> namespace:</p>
-  <ul>
-    <li><strong><code>servicemeshoperator</code></strong> — installs the OpenShift Service Mesh 3 operator via OLM.</li>
-    <li><strong><code>ca-certificate</code></strong> — distributes the Istio CA certificate from the hub to managed clusters as a <code>cacerts</code> Secret in <code>istio-system</code>.</li>
-    <li><strong><code>cni</code></strong> — creates the <code>istio-cni</code> Namespace and <code>IstioCNI</code> resource.</li>
-    <li><strong><code>control-plane</code></strong> — creates the <code>istio-system</code> Namespace (with network topology label), the <code>Istio</code> resource, and a ClusterRoleBinding for the istio-reader ManagedServiceAccount.</li>
-    <li><strong><code>east-west-gateway</code></strong> — creates a Kubernetes Gateway for cross-network traffic on port 15443.</li>
-    <li><strong><code>managed-service-account</code></strong> — creates a ManagedServiceAccount per mesh cluster on the hub (runs on <code>local-cluster</code>).</li>
-    <li><strong><code>remote-secrets</code></strong> — distributes Istio remote secrets across clusters via ManifestWork (runs on <code>local-cluster</code>).</li>
-  </ul>
-
-  <h3>Step 5: Create PolicySets</h3>
-  <p>Create two PolicySets to bind the policies to their respective Placements. The
-  <code>spoke-policy-set</code> binds policies that run on managed clusters to the
-  <code>global-mesh-clusters</code> Placement:</p>
-  <pre><code class="language-yaml">kubectl apply -f - &lt;&lt;EOF
-apiVersion: policy.open-cluster-management.io/v1beta1
-kind: PolicySet
-metadata:
-  name: spoke-policy-set
-  namespace: global-mesh-policies
-spec:
-  policies:
-    - servicemeshoperator
-    - ca-certificate
-    - cni
-    - control-plane
-    - east-west-gateway
----
-apiVersion: policy.open-cluster-management.io/v1
-kind: PlacementBinding
-metadata:
-  name: spoke-policy-set
-  namespace: global-mesh-policies
-placementRef:
-  apiGroup: cluster.open-cluster-management.io
-  kind: Placement
-  name: global-mesh-clusters
-subjects:
-  - apiGroup: policy.open-cluster-management.io
-    kind: PolicySet
-    name: spoke-policy-set
-EOF</code></pre>
-  <p>The <code>hub-policy-set</code> binds policies that run on the hub cluster to the
-  <code>local-cluster</code> Placement:</p>
-  <pre><code class="language-yaml">kubectl apply -f - &lt;&lt;EOF
-apiVersion: policy.open-cluster-management.io/v1beta1
-kind: PolicySet
-metadata:
-  name: hub-policy-set
-  namespace: global-mesh-policies
-spec:
-  policies:
-    - managed-service-account
-    - remote-secrets
----
-apiVersion: policy.open-cluster-management.io/v1
-kind: PlacementBinding
-metadata:
-  name: hub-policy-set
-  namespace: global-mesh-policies
-placementRef:
-  apiGroup: cluster.open-cluster-management.io
-  kind: Placement
-  name: local-cluster
-subjects:
-  - apiGroup: policy.open-cluster-management.io
-    kind: PolicySet
-    name: hub-policy-set
-EOF</code></pre>
-
-  <h3>Step 6: Label managed clusters</h3>
-  <p>Label each cluster that should join the Istio mesh:</p>
-  <pre><code class="language-bash">kubectl label managedcluster &lt;cluster-name&gt; meshID=global-mesh</code></pre>
-  <p>Verify the labels:</p>
-  <pre><code class="language-bash">kubectl get managedclusters -l meshID=global-mesh</code></pre>
-  <p>Verify all policies are compliant:</p>
-  <pre><code class="language-bash">kubectl get policy -n global-mesh-policies</code></pre>
-
-  <h2>Verification with sample applications</h2>
-  <h3>Step 7: Create the sample-policies namespace</h3>
-  <p>Create a dedicated namespace on the hub cluster for sample application policies:</p>
-  <pre><code class="language-bash">kubectl create namespace sample-policies</code></pre>
-
-  <h3>Step 8: Label managed clusters with app-version</h3>
-  <p>Label one cluster as <code>v1</code> and another as <code>v2</code>. The <code>v1</code> cluster
-  will run helloworld-v1 and curl, while the <code>v2</code> cluster will run helloworld-v2:</p>
-  <pre><code class="language-bash">kubectl label managedcluster &lt;cluster-1-name&gt; app-version=v1
-kubectl label managedcluster &lt;cluster-2-name&gt; app-version=v2</code></pre>
-
-  <h3>Step 9: Create the Placements for v1 and v2 clusters</h3>
-  <p>Apply the ManagedClusterSetBinding, mesh-clusters Placement, and version-specific Placements
-  that select clusters by <code>app-version</code> label:</p>
-  <pre><code class="language-bash">kubectl apply -f acm/applications/placement/</code></pre>
-
-  <h3>Step 10: Create the sample namespace</h3>
-  <p>Apply the namespace policy to create the <code>sample</code> namespace with Istio sidecar
-  injection enabled on all mesh clusters:</p>
-  <pre><code class="language-bash">kubectl apply -f acm/applications/namespace/
-
-kubectl get policy sample-namespace -n sample-policies</code></pre>
-
-  <h3>Step 11: Deploy the helloworld application</h3>
-  <p>Apply the helloworld policies. This creates the helloworld Service on all mesh clusters, then
-  deploys helloworld-v1 to v1 clusters and helloworld-v2 to v2 clusters:</p>
-  <pre><code class="language-bash">kubectl apply -f acm/applications/helloworld/
-
-kubectl get policy -n sample-policies | grep helloworld</code></pre>
-
-  <h3>Step 12: Deploy the curl client</h3>
-  <p>Apply the curl policy to deploy the curl client on v1 clusters:</p>
-  <pre><code class="language-bash">kubectl apply -f acm/applications/curl/
-
-kubectl get policy curl -n sample-policies</code></pre>
-
-  <h3>Step 13: Verify multicluster connectivity</h3>
-  <p>From the curl pod on the v1 cluster, send requests to the helloworld service. You should see
-  responses from both v1 and v2:</p>
-  <pre><code class="language-bash">kubectl exec -n sample -c curl "$(kubectl get pod -n sample -l app=curl -o jsonpath='{.items[0].metadata.name}')" -- curl -sS helloworld.sample:5000/hello</code></pre>
+<main id="markdown-root" class="markdown-body" aria-live="polite">
+  <p>Loading Markdown…</p>
 </main>
 
 <footer>
-  Adapted from the
-  <a href="https://github.com/jewertow/istio-multicluster-acm">istio-multicluster-acm</a> repository ·
+  Source: <a href="https://github.com/jewertow/istio-multicluster-acm">istio-multicluster-acm</a> ·
   <a href="/">Back to home</a>
 </footer>
 
 </div>
+
+<script type="module">
+const root = document.getElementById("markdown-root");
+try {
+  const response = await fetch("README.md", {cache: "no-store"});
+  if (!response.ok) throw new Error(`Unable to load README.md (${response.status})`);
+  root.innerHTML = window.marked.parse(await response.text(), {gfm: true});
+
+  const headingCounts = new Map();
+  for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    const slug = heading.textContent
+      .trim()
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/\s+/g, "-");
+    const count = headingCounts.get(slug) ?? 0;
+    headingCounts.set(slug, count + 1);
+    heading.id = count === 0 ? slug : `${slug}-${count}`;
+  }
+
+  for (const code of [...root.querySelectorAll("code.language-mermaid")]) {
+    const diagram = document.createElement("div");
+    diagram.className = "mermaid";
+    diagram.textContent = code.textContent;
+    code.closest("pre")?.replaceWith(diagram);
+  }
+
+  window.mermaid.initialize({startOnLoad: false, securityLevel: "strict", theme: "neutral"});
+  await window.mermaid.run({querySelector: ".mermaid"});
+
+  for (const pre of [...root.querySelectorAll("pre")]) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "command-block";
+    pre.replaceWith(wrapper);
+    wrapper.appendChild(pre);
+
+    const button = document.createElement("button");
+    button.className = "copy-button";
+    button.type = "button";
+    button.textContent = "Copy";
+    button.setAttribute("aria-label", "Copy command to clipboard");
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText.trim());
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Copy failed";
+      }
+      setTimeout(() => { button.textContent = "Copy"; }, 1800);
+    });
+    wrapper.appendChild(button);
+  }
+} catch (error) {
+  console.error(error);
+  root.innerHTML = '<p>Unable to render the Markdown file. You can read <a href="README.md">README.md</a> directly.</p>';
+}
+</script>
 </body>
 </html>
