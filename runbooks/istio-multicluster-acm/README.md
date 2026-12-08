@@ -340,5 +340,8 @@ kubectl get policy curl -n sample-policies
 From the curl pod on the v1 cluster, send requests to the helloworld service. You should see responses from both v1 and v2:
 
 ```bash
-kubectl exec -n sample -c curl "$(kubectl get pod -n sample -l app=curl -o jsonpath='{.items[0].metadata.name}')" -- curl -sS helloworld.sample:5000/hello
+export KUBECONFIG=<path-to-v1-cluster-kubeconfig>
+for i in {1..10}; do
+  kubectl exec -n sample -c curl "$(kubectl get pod -n sample -l app=curl -o jsonpath='{.items[0].metadata.name}')" -- curl -sS helloworld.sample:5000/hello
+done
 ```
