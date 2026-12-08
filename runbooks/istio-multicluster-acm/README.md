@@ -174,7 +174,7 @@ This creates the following policies in the `global-mesh-policies` namespace:
 - **`servicemeshoperator`** — installs the OpenShift Service Mesh 3 operator via OLM.
 - **`ca-certificate`** — distributes the Istio CA certificate from the hub to managed clusters as a `cacerts` Secret in `istio-system`.
 - **`cni`** — creates the `istio-cni` Namespace and `IstioCNI` resource.
-- **`control-plane`** — creates the `istio-system` Namespace (with network topology label), the `Istio` resource, and a ClusterRoleBinding for the istio-reader ManagedServiceAccount.
+- **`control-plane`** — creates the `istio-system` Namespace (with network topology label) and the `Istio` resource, including reader RBAC configuration for the istio-reader ManagedServiceAccount.
 - **`east-west-gateway`** — creates a Kubernetes Gateway for cross-network traffic on port 15443.
 - **`managed-service-account`** — creates a ManagedServiceAccount per mesh cluster on the hub (runs on `local-cluster`).
 - **`remote-secrets`** — distributes Istio remote secrets across clusters via ManifestWork (runs on `local-cluster`).
