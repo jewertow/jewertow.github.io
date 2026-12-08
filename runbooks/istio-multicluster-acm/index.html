@@ -7,7 +7,6 @@
 <meta name="description" content="The original README for scaling multi-primary Istio meshes with ACM Governance policies.">
 <link rel="stylesheet" href="/assets/site.css">
 <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -46,15 +45,47 @@ try {
     heading.id = count === 0 ? slug : `${slug}-${count}`;
   }
 
-  for (const code of [...root.querySelectorAll("code.language-mermaid")]) {
-    const diagram = document.createElement("div");
-    diagram.className = "mermaid";
-    diagram.textContent = code.textContent;
-    code.closest("pre")?.replaceWith(diagram);
-  }
+const architectureDiagram = document.createRange().createContextualFragment(`
+  <section class="architecture" aria-label="ACM and Istio architecture diagram">
+    <div class="arch-group">
+      <h3>ACM hub cluster</h3>
+      <div class="arch-node hub">Hub<small>owns policies, placements, service accounts, and remote secrets</small></div>
+      <div class="arch-flow">
+        <div class="arch-columns">
+          <div>
+            <div class="arch-node spoke">spoke-policy-set<small>global-mesh-clusters placement</small></div>
+            <div class="arch-flow">
+              <div class="arch-node">servicemeshoperator</div>
+              <div class="arch-node">ca-certificate</div>
+              <div class="arch-node">cni</div>
+              <div class="arch-node">control-plane</div>
+              <div class="arch-node">east-west-gateway</div>
+            </div>
+          </div>
+          <div>
+            <div class="arch-node spoke">hub-policy-set<small>local-cluster placement</small></div>
+            <div class="arch-flow">
+              <div class="arch-node">managed-service-account</div>
+              <div class="arch-node">remote-secrets</div>
+            </div>
+          </div>
+          <div>
+            <div class="arch-node spoke">Managed clusters<small>selected by meshID=global-mesh</small></div>
+            <div class="arch-flow">
+              <div class="arch-node">Cluster 1</div>
+              <div class="arch-node">Cluster 2</div>
+              <div class="arch-node">Cluster N</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+`);
 
-  window.mermaid.initialize({startOnLoad: false, securityLevel: "strict", theme: "neutral"});
-  await window.mermaid.run({querySelector: ".mermaid"});
+for (const code of [...root.querySelectorAll("code.language-mermaid")]) {
+  code.closest("pre")?.replaceWith(architectureDiagram.cloneNode(true));
+}
 
   for (const pre of [...root.querySelectorAll("pre")]) {
     const wrapper = document.createElement("div");

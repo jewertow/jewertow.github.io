@@ -103,4 +103,16 @@ footer a{color:#64748b}
              cursor:pointer}
 .copy-button:hover{background:#f3f4f6;color:#1f2937}
 .copy-button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
-@media (max-width:720px){.markdown-body{padding:22px 18px}}
+
+.architecture{border:1px solid var(--line);border-radius:14px;background:#f8fafc;
+              padding:18px;margin:20px 0 30px}
+.architecture h3{margin-top:0}
+.arch-group{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.arch-flow{display:grid;gap:10px;margin-top:16px}
+.arch-node{background:var(--blue-bg);border:1px solid #c7dbff;border-radius:9px;
+           padding:9px 12px;font-size:13.5px;font-weight:650;color:#1e40af}
+.arch-node.hub{background:var(--violet-bg);border-color:#d8c9f7;color:#6d28d9}
+.arch-node.spoke{background:var(--teal-bg);border-color:#bfeae1;color:#0f766e}
+.arch-node small{display:block;font-weight:500;color:#475569;margin-top:3px}
+.arch-columns{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:720px){.arch-columns{grid-template-columns:1fr}.markdown-body{padding:22px 18px}}
