@@ -32,17 +32,11 @@
     <div class="meta"><span class="badge violet">1 proposal</span><span>Secretless control plane</span></div>
   </a>
 
-  <div class="card soon">
-    <h3>Notes</h3>
-    <p>Shorter write-ups on Kubernetes networking, mTLS and debugging the data plane.</p>
-    <div class="meta"><span class="badge grey">Coming soon</span></div>
-  </div>
-
-  <div class="card soon">
-    <h3>Talks</h3>
-    <p>Slides and recordings.</p>
-    <div class="meta"><span class="badge grey">Coming soon</span></div>
-  </div>
+  <a class="card" href="/runbooks/">
+    <h3>Runbooks &amp; Labs</h3>
+    <p>Step-by-step Kubernetes and service mesh walkthroughs you can reproduce yourself.</p>
+    <div class="meta"><span class="badge green">1 lab</span><span>ACM deployment automation</span></div>
+  </a>
 
 </div>
 
@@ -50,6 +44,16 @@
 
 <h2 class="sect">Latest</h2>
 <ul class="docs">
+  <li>
+    <a href="/runbooks/istio-multicluster-acm/">
+      <div>
+        <p class="t">Scalable multi-cluster Istio with ACM policies</p>
+        <p class="d">Apply seven ACM Governance policies once, then add or remove clusters from a
+        multi-primary Istio mesh by toggling the <code>meshID=global-mesh</code> label.</p>
+      </div>
+      <span class="arrow">→</span>
+    </a>
+  </li>
   <li>
     <a href="/istio-proposals/secretless-control-plane/">
       <div>

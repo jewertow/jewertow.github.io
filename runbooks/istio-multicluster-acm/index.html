@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scalable multi-cluster Istio with ACM policies — Jacek Ewertowski</title>
+<meta name="description" content="The original README for scaling multi-primary Istio meshes with ACM Governance policies.">
+<link rel="stylesheet" href="/assets/site.css">
+<script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="crumbs">
+  <a href="/">Home</a><span class="sep">/</span><span class="here">Multi-cluster Istio with ACM</span>
+</nav>
+
+<main id="markdown-root" class="markdown-body" aria-live="polite">
+  <p>Loading Markdown…</p>
+</main>
+
+<footer>
+  Source: <a href="https://github.com/jewertow/istio-multicluster-acm">istio-multicluster-acm</a> ·
+  <a href="/">Back to home</a>
+</footer>
+
+</div>
+
+<script type="module">
+const root = document.getElementById("markdown-root");
+try {
+  const response = await fetch("README.md", {cache: "no-store"});
+  if (!response.ok) throw new Error(`Unable to load README.md (${response.status})`);
+  root.innerHTML = window.marked.parse(await response.text(), {gfm: true});
+
+  const headingCounts = new Map();
+  for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    const slug = heading.textContent
+      .trim()
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/\s+/g, "-");
+    const count = headingCounts.get(slug) ?? 0;
+    headingCounts.set(slug, count + 1);
+    heading.id = count === 0 ? slug : `${slug}-${count}`;
+  }
+
+const architectureDiagram = document.createRange().createContextualFragment(`
+  <section class="architecture" aria-label="ACM and Istio architecture diagram">
+    <div class="arch-group">
+      <h3>ACM hub cluster</h3>
+      <div class="arch-node hub">Hub<small>owns policies, placements, service accounts, and remote secrets</small></div>
+      <div class="arch-flow">
+        <div class="arch-columns">
+          <div>
+            <div class="arch-node spoke">spoke-policy-set<small>global-mesh-clusters placement</small></div>
+            <div class="arch-flow">
+              <div class="arch-node">servicemeshoperator</div>
+              <div class="arch-node">ca-certificate</div>
+              <div class="arch-node">cni</div>
+              <div class="arch-node">control-plane</div>
+              <div class="arch-node">east-west-gateway</div>
+            </div>
+          </div>
+          <div>
+            <div class="arch-node spoke">hub-policy-set<small>local-cluster placement</small></div>
+            <div class="arch-flow">
+              <div class="arch-node">managed-service-account</div>
+              <div class="arch-node">remote-secrets</div>
+            </div>
+          </div>
+          <div>
+            <div class="arch-node spoke">Managed clusters<small>selected by meshID=global-mesh</small></div>
+            <div class="arch-flow">
+              <div class="arch-node">Cluster 1</div>
+              <div class="arch-node">Cluster 2</div>
+              <div class="arch-node">Cluster N</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+`);
+
+for (const code of [...root.querySelectorAll("code.language-mermaid")]) {
+  code.closest("pre")?.replaceWith(architectureDiagram.cloneNode(true));
+}
+
+  for (const pre of [...root.querySelectorAll("pre")]) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "command-block";
+    pre.replaceWith(wrapper);
+    wrapper.appendChild(pre);
+
+    const button = document.createElement("button");
+    button.className = "copy-button";
+    button.type = "button";
+    button.textContent = "Copy";
+    button.setAttribute("aria-label", "Copy command to clipboard");
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText.trim());
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Copy failed";
+      }
+      setTimeout(() => { button.textContent = "Copy"; }, 1800);
+    });
+    wrapper.appendChild(button);
+  }
+} catch (error) {
+  console.error(error);
+  root.innerHTML = '<p>Unable to render the Markdown file. You can read <a href="README.md">README.md</a> directly.</p>';
+}
+</script>
+</body>
+</html>

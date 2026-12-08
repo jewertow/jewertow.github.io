@@ -74,3 +74,45 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 footer{margin-top:54px;padding-top:18px;border-top:1px solid var(--line);
        color:#94a3b8;font-size:12.5px}
 footer a{color:#64748b}
+
+/* ---------- GitHub-style Markdown pages ---------- */
+.markdown-body{background:var(--card);border:1px solid var(--line);border-radius:16px;
+               padding:30px 34px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+               font-size:16px;line-height:1.65;color:#1f2937}
+.markdown-body h1,.markdown-body h2{border-bottom:1px solid var(--line);padding-bottom:.3em}
+.markdown-body h1{font-size:2em;margin:.5em 0 .65em}
+.markdown-body h2{font-size:1.5em;margin:1.5em 0 .7em}
+.markdown-body h3{font-size:1.25em;margin:1.4em 0 .6em}
+.markdown-body p,.markdown-body ul,.markdown-body ol{color:#334155}
+.markdown-body ul,.markdown-body ol{padding-left:2em}
+.markdown-body li{margin:.3em 0}
+.markdown-body table{display:block;width:max-content;max-width:100%;overflow-x:auto;
+                     border-collapse:collapse;margin:16px 0 22px;font-size:14px}
+.markdown-body th,.markdown-body td{border:1px solid #d0d7de;padding:6px 13px;text-align:left}
+.markdown-body th{background:#f6f8fa}
+.markdown-body pre{overflow-x:auto;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;
+                   padding:12px 16px;font-size:85%;line-height:1.45;color:#1f2937}
+.markdown-body pre code{background:transparent;border:0;padding:0;font-size:1em;color:inherit}
+.markdown-body code{background:rgba(175,184,193,.2);border-radius:6px;padding:.2em .4em;
+                    font-size:85%;color:#1f2937}
+.markdown-body .mermaid{display:flex;justify-content:center;overflow-x:auto;margin:20px 0}
+.command-block{position:relative;margin:16px 0}
+.command-block pre{margin:0}
+.copy-button{position:absolute;top:8px;right:8px;border:1px solid #d0d7de;background:#ffffff;
+             color:#57606a;border-radius:6px;padding:3px 8px;font:600 11px/1.5 ui-sans-serif,system-ui,sans-serif;
+             cursor:pointer}
+.copy-button:hover{background:#f3f4f6;color:#1f2937}
+.copy-button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+
+.architecture{border:1px solid var(--line);border-radius:14px;background:#f8fafc;
+              padding:18px;margin:20px 0 30px}
+.architecture h3{margin-top:0}
+.arch-group{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.arch-flow{display:grid;gap:10px;margin-top:16px}
+.arch-node{background:var(--blue-bg);border:1px solid #c7dbff;border-radius:9px;
+           padding:9px 12px;font-size:13.5px;font-weight:650;color:#1e40af}
+.arch-node.hub{background:var(--violet-bg);border-color:#d8c9f7;color:#6d28d9}
+.arch-node.spoke{background:var(--teal-bg);border-color:#bfeae1;color:#0f766e}
+.arch-node small{display:block;font-weight:500;color:#475569;margin-top:3px}
+.arch-columns{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:720px){.arch-columns{grid-template-columns:1fr}.markdown-body{padding:22px 18px}}

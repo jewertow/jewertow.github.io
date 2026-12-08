@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: istio-ca
+  namespace: global-mesh-policies
+spec:
+  isCA: true
+  commonName: Istio CA
+  duration: 43800h
+  secretName: cacerts
+  privateKey:
+    algorithm: RSA
+    size: 4096
+  issuerRef:
+    name: root-ca
+    kind: Issuer
+    group: cert-manager.io
