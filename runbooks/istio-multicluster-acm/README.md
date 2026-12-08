@@ -102,10 +102,10 @@ If you want to use cert-manager to generate the Istio CA certificate, apply the 
 If you prefer to provide your own CA certificate, skip this step and manually create a `kubernetes.io/tls` Secret named `cacerts` in the `global-mesh-policies` namespace with `tls.crt`, `tls.key`, and `ca.crt` keys.
 
 ```bash
-kubectl apply -f \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/clusterissuer-selfsigned.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-root-ca.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-istio-ca.yaml
+kubectl apply \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/clusterissuer-selfsigned.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-root-ca.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/certificates/certificate-istio-ca.yaml
 ```
 
 Verify the certificates are ready:
@@ -159,14 +159,14 @@ EOF
 Apply all service mesh policies:
 
 ```bash
-kubectl apply -f \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/servicemeshoperator.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/ca-certificate.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/cni.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/control-plane.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/east-west-gateway.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/managed-service-account.yaml \
-  https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/remote-secrets.yaml
+kubectl apply \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/servicemeshoperator.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/ca-certificate.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/cni.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/control-plane.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/east-west-gateway.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/managed-service-account.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/acm-demo/runbooks/service-mesh/policies/remote-secrets.yaml
 ```
 
 This creates the following policies in the `global-mesh-policies` namespace:
