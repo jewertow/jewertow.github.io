@@ -76,7 +76,7 @@ spec:
                       serviceAccountName: helloworld
                       containers:
                         - name: helloworld
-                          image: registry.istio.io/release/examples-helloworld-v1:1.0
+                          image: docker.io/istio/examples-helloworld-v1:1.0
                           resources:
                             requests:
                               cpu: "100m"
