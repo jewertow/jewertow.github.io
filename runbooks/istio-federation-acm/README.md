@@ -93,28 +93,6 @@ label it with the cluster that owns the service, and point it at a `Placement` n
 clusters that should see it. ACM Governance policies derive everything else and keep it correct
 as clusters join and leave.
 
-> This is a sibling of [Multi-primary deployment automation with ACM](/runbooks/istio-multicluster-acm/),
-> which automates the *automatic* discovery model. Read "Which model do I want?" below before
-> picking one — they are not combinable for the same hostname.
-
-## Which model do I want?
-
-| | Multi-primary (automatic discovery) | Federation (this runbook) |
-|---|---|---|
-| Cross-cluster registry | Every istiod reads every other cluster's API via a remote secret | No cross-cluster API access at all |
-| Credentials to distribute | `n * (n - 1)` remote secrets, continuously rotated | None |
-| Namespace/service layout | A service is visible only where the same namespace and service exist locally | Any layout; the importing cluster needs nothing local |
-| Which services cross a boundary | All of them | Only those with a hub `ServiceEntry` |
-| Hub must be a managed cluster | Yes (`local-cluster` runs two policies) | No |
-
-The two cannot be mixed **for the same hostname**: if remote secrets are in place, istiod already
-has real endpoints for `helloworld.backend.svc.cluster.local`, and a `ServiceEntry` for that host
-collides with them. Pick one model per mesh.
-
-Compared with the multi-primary runbook, this one drops the `managed-service-account` and
-`remote-secrets` policies, and with them the `local-cluster` Placement, the `hub-policy-set`
-PolicySet and its PlacementBinding. Everything here runs on managed clusters.
-
 ## Architecture
 
 ```mermaid
