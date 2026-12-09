@@ -42,3 +42,8 @@ spec:
                       protocol: TLS
                       tls:
                         mode: Passthrough
+                        options:
+                          # Must match the TLS mode of the `cross-network-exports` Istio
+                          # Gateway that binds to this same proxy on the same port, so that
+                          # Istio merges their servers instead of dropping one.
+                          gateway.istio.io/listener-protocol: auto-passthrough
