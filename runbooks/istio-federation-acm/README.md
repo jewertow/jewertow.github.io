@@ -448,6 +448,109 @@ The hub templates re-resolve, the derived objects drop out of the rendered polic
 `ServiceEntry` is gone from the frontend cluster, the hostname is gone from the backend cluster's
 gateway, and the call from Step 15 fails again.
 
+## Cleanup
+
+Every `ConfigurationPolicy` in this set sets `pruneObjectBehavior: DeleteIfCreated`, so removing a
+policy removes what it created on the managed clusters. No per-cluster cleanup commands are
+needed for anything the policies installed.
+
+Three properties of that behaviour are worth knowing before you rely on it:
+
+- **`DeleteIfCreated` only deletes objects the policy itself created**, matched by UID. A
+  pre-existing `istio-system` namespace is never touched. One that the `control-plane` policy
+  *did* create is deleted — together with everything else living in it. Check before pulling the
+  trigger on a shared cluster.
+- **Child objects are deleted in Kind-alphabetical order**, not in the order they appear in the
+  policy. `Istio` sorts before `Namespace`, and `IstioCNI` before `Namespace`, so the custom
+  resources are always removed before the namespace holding their workloads, giving the operator
+  a chance to run its finalizers.
+- **The operator and Istio's CRDs are left installed, deliberately.** `OperatorPolicy` has no
+  prune behaviour and no deletion finalizer, so deleting `servicemeshoperator` removes the policy
+  and nothing else. That is what you want: Sail must still be running to process the `Istio` and
+  `IstioCNI` finalizers while they are pruned, and leaving it in place means the cluster is ready
+  to be rebuilt in another mesh topology without reinstalling anything.
+
+### Removing one cluster from the mesh
+
+Dropping the labels de-selects the cluster from the Placement, which deletes its replicated
+policies and triggers pruning on that spoke:
+
+```bash
+kubectl label managedcluster <cluster-name> meshID- mesh-role-
+```
+
+Confirm on the cluster itself that nothing is left behind. Every one of these should report no
+resources:
+
+```bash
+export KUBECONFIG=<path-to-that-cluster-kubeconfig>
+
+# Cluster-scoped: the control planes, and the claim that published this cluster's
+# gateway address to the hub. The claim is the one most easily missed — it survives
+# deletion of istio-system, because it is not in a namespace.
+kubectl get istio,istiocni
+kubectl get clusterclaims.cluster.open-cluster-management.io eastwest-gateway.istio.io
+
+# Namespaces created by the cni, control-plane and application policies
+kubectl get ns istio-system istio-cni backend frontend
+
+# Everything the policies put inside istio-system. Only relevant if the namespace
+# itself survived — it is left alone when it pre-dated the control-plane policy.
+kubectl get -n istio-system \
+  gateways.gateway.networking.k8s.io,gateways.networking.istio.io,serviceentries,workloadentries
+kubectl get -n istio-system secret cacerts
+```
+
+The east-west gateway's `Deployment` and `Service` are owned by its `Gateway`, so they go when it
+does and need no separate check.
+
+What remains is the OSSM operator and the Istio CRDs, which is a clean base for building the
+cluster into a different mesh topology. Other clusters notice the departure on their own: the
+`ManagedCluster` stops matching `meshID=global-mesh`, so `remote-networks` drops its
+`istio-remote` Gateway and `WorkloadEntry`, and any service it exported disappears from the
+catalogue's reach.
+
+### Tearing down the whole mesh
+
+1. **Withdraw the exports**, so export and import configuration is pruned while the mesh is still
+   healthy:
+
+   ```bash
+   kubectl delete serviceentry -n global-mesh-policies -l mesh.acm.io/export-from
+   ```
+
+2. **Remove the demo applications:**
+
+   ```bash
+   kubectl delete namespace sample-policies
+   ```
+
+3. **Remove the policies.** This prunes the control planes, gateways, CA secrets and cluster
+   claims from all spokes, and leaves the operator installed:
+
+   ```bash
+   kubectl delete policyset federation-policy-set -n global-mesh-policies
+   kubectl delete policy -n global-mesh-policies \
+     servicemeshoperator ca-certificate cni control-plane east-west-gateway \
+     gateway-address remote-networks service-export service-import
+   ```
+
+   Run the same per-cluster check as above on each mesh cluster to confirm the spokes are clear.
+
+4. **Remove the hub-side objects.** None of these are covered by pruning, which only acts on
+   managed clusters:
+
+   ```bash
+   kubectl label managedcluster <cluster-name> meshID- mesh-role-
+   kubectl delete namespace global-mesh-policies
+   kubectl delete clusterrole,clusterrolebinding mesh-federation-hub-templates
+   kubectl delete clusterissuer selfsigned
+   kubectl delete -f https://raw.githubusercontent.com/istio/istio/release-1.30/manifests/charts/base/files/crd-all.gen.yaml
+   ```
+
+   That last command removes the catalogue CRD from the hub only. The spokes keep the operator
+   and their Istio CRDs, ready for the next topology.
+
 ## Scaling
 
 Adding a cluster to the mesh is still one label. The policies then generate, on that cluster, one

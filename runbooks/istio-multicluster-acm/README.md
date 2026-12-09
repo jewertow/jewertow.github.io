@@ -345,3 +345,49 @@ for i in {1..10}; do
   kubectl exec -n sample -c curl "$(kubectl get pod -n sample -l app=curl -o jsonpath='{.items[0].metadata.name}')" -- curl -sS helloworld.sample:5000/hello
 done
 ```
+
+## Cleanup
+
+Run the hub commands from the ACM hub. Remove the mesh and sample-application labels first. The
+`managed-service-account` and `remote-secrets` policies then remove their hub-side objects; wait
+until every policy is `Compliant` before continuing.
+
+```bash
+kubectl label managedcluster <cluster-name> meshID- app-version-
+kubectl get policy -n global-mesh-policies
+```
+
+Delete the sample and mesh policy objects:
+
+```bash
+kubectl delete namespace sample-policies
+kubectl delete policyset spoke-policy-set hub-policy-set -n global-mesh-policies
+kubectl delete policy -n global-mesh-policies \
+  servicemeshoperator \
+  ca-certificate \
+  cni \
+  control-plane \
+  east-west-gateway \
+  managed-service-account \
+  remote-secrets
+kubectl delete namespace global-mesh-policies
+```
+
+The installation policies do not set `pruneObjectBehavior`, so deleting them does not remove Istio
+from the spokes. On each mesh cluster, delete the installed resources directly:
+
+```bash
+export KUBECONFIG=<path-to-mesh-cluster-kubeconfig>
+kubectl delete istio default -n istio-system
+kubectl delete istiocni default -n istio-cni
+kubectl delete gateway.gateway.networking.k8s.io eastwestgateway -n istio-system
+kubectl delete subscription servicemeshoperator3 -n openshift-operators
+kubectl delete namespace istio-system istio-cni
+```
+
+If Step 2 created the demo CA with cert-manager, remove the remaining cluster-scoped issuer from
+the hub:
+
+```bash
+kubectl delete clusterissuer selfsigned
+```
