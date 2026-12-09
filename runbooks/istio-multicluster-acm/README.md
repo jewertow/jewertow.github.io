@@ -16,7 +16,7 @@ Adding or removing a single cluster requires touching every existing cluster to 
 
 ### What it takes without ACM
 
-The object count is only half of it. The other half is that the steps are strictly ordered, they span clusters, and the one in the middle mints a credential on your laptop:
+The object count is only half of it. The other half is that the steps are strictly ordered, they span clusters, and the one in the middle produces a credential on your laptop:
 
 ```mermaid
 %% diagram: manual-flow
@@ -34,15 +34,15 @@ flowchart TD
         B1["Gateway :15443"] --> B2["LoadBalancer\nassigns an address"]
     end
 
-    GATE{{"Wait for every cluster\na remote secret cannot be minted until that\ncluster's control plane and reader account exist"}}
+    GATE{{"Wait for every cluster\na remote secret cannot be created until that\ncluster's control plane and reader account exist"}}
 
-    C1["Step 3 · mint a credential, by hand (x n)\nistioctl create-remote-secret --name=cluster\nbearer token + API server URL + CA bundle"]
+    C1["Step 3 · create a credential, by hand (x n)\nistioctl create-remote-secret --name=cluster\nbearer token + API server URL + CA bundle"]
 
     D1["Step 4 · apply each credential to every other cluster (x n(n-1))\nSecret in istio-system, labelled istio/multiCluster=true"]
 
     E1["Step 5 · stub services — on every consuming cluster (x services x n-1)\nautomatic discovery resolves a host only where the same\nnamespace and Service already exist locally"]
 
-    CHURN["And it never settles\ntoken expires or is rotated: re-mint, redistribute to n-1 clusters\ncluster joins: n new secrets on it, one more on each of the n existing\ncluster leaves: delete its secret from n-1 clusters\nAPI server address or CA changes: re-mint everything naming it"]
+    CHURN["And it never settles\ntoken expires or is rotated: recreate it, redistribute to n-1 clusters\ncluster joins: n new secrets on it, one more on each of the n existing\ncluster leaves: delete its secret from n-1 clusters\nAPI server address or CA changes: recreate everything naming it"]
 
     A5 --> B1
     B2 --> GATE

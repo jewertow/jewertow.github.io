@@ -71,11 +71,11 @@ const manualFlowDiagram = `
           </div>
         </div>
       </li>
-      <li class="flow-gate">Wait for every cluster &mdash; a remote secret cannot be minted until that cluster's control plane and reader service account exist</li>
+      <li class="flow-gate">Wait for every cluster &mdash; a remote secret cannot be created until that cluster's control plane and reader service account exist</li>
       <li class="flow-step manual">
         <span class="n">3</span>
         <div>
-          <h4>Mint a credential, by hand <span class="mult">&times;n</span></h4>
+          <h4>Create a credential, by hand <span class="mult">&times;n</span></h4>
           <div class="chain"><span class="box wide"><code>istioctl create-remote-secret --context=&lt;cluster&gt; --name=&lt;cluster&gt;</code><small>bearer token + API server URL + CA bundle</small></span></div>
           <p class="note">A long-lived credential for another cluster's API server, produced on your laptop. Nothing rotates it, and it is the one artefact here that must never be committed to Git.</p>
         </div>
@@ -98,7 +98,7 @@ const manualFlowDiagram = `
       </li>
       <li class="flow-churn">
         <strong>And it never settles</strong>
-        <span>a token expires or is rotated &rarr; re-mint it and redistribute to n&minus;1 clusters</span>
+        <span>a token expires or is rotated &rarr; recreate it and redistribute to n&minus;1 clusters</span>
         <span>a cluster joins &rarr; n new secrets on it, and one more on each of the n existing</span>
         <span>a cluster leaves &rarr; delete its secret from n&minus;1 clusters</span>
       </li>
