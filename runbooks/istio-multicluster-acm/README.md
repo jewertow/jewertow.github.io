@@ -14,11 +14,59 @@ Deploying Istio in multi-primary mode requires repeating the same steps on every
 
 Adding or removing a single cluster requires touching every existing cluster to update remote secrets — the operational cost grows quadratically.
 
+### What it takes without ACM
+
+The object count is only half of it. The other half is that the steps are strictly ordered, they span clusters, and the one in the middle mints a credential on your laptop:
+
+```mermaid
+%% diagram: manual-flow
+flowchart TD
+    subgraph S1["Step 1 · install the mesh — on every cluster (x n)"]
+        direction LR
+        A1["OSSM operator"] --> A2["istio-system namespace\nnetwork label"]
+        A2 --> A3["cacerts Secret\nsame root CA on every cluster"]
+        A3 --> A4["IstioCNI"]
+        A4 --> A5["Istio CR\nclusterName, network"]
+    end
+
+    subgraph S2["Step 2 · east-west gateway — on every cluster (x n)"]
+        direction LR
+        B1["Gateway :15443"] --> B2["LoadBalancer\nassigns an address"]
+    end
+
+    GATE{{"Wait for every cluster\na remote secret cannot be minted until that\ncluster's control plane and reader account exist"}}
+
+    C1["Step 3 · mint a credential, by hand (x n)\nistioctl create-remote-secret --name=cluster\nbearer token + API server URL + CA bundle"]
+
+    D1["Step 4 · apply each credential to every other cluster (x n(n-1))\nSecret in istio-system, labelled istio/multiCluster=true"]
+
+    E1["Step 5 · stub services — on every consuming cluster (x services x n-1)\nautomatic discovery resolves a host only where the same\nnamespace and Service already exist locally"]
+
+    CHURN["And it never settles\ntoken expires or is rotated: re-mint, redistribute to n-1 clusters\ncluster joins: n new secrets on it, one more on each of the n existing\ncluster leaves: delete its secret from n-1 clusters\nAPI server address or CA changes: re-mint everything naming it"]
+
+    A5 --> B1
+    B2 --> GATE
+    GATE --> C1
+    C1 -. "copy and paste a credential — nothing rotates it" .-> D1
+    D1 --> E1
+    E1 --> CHURN
+    CHURN -. "start again at step 3" .-> C1
+```
+
+Three things in that flow are what the policies exist to remove.
+
+**The gate.** No cluster can be joined to another until both control planes are up and their reader service accounts exist, so the fleet has to be built in two passes with a synchronisation point between them. The `managed-service-account` and `remote-secrets` policies turn that into an event: a cluster becomes eligible when its control plane is ready, and every peer is reconfigured when it does.
+
+**The credential hop.** Step 3 has no Kubernetes representation at all. It produces a bearer token for one cluster's API server, on your laptop, and pastes it into `n - 1` others. It is long-lived, it is never rotated, and it is the one artefact in the whole deployment that must never be committed to Git. ACM replaces it with a `ManagedServiceAccount` whose token is rotated every 24 hours and redistributed automatically — the credential is never written down anywhere.
+
+**The stub services.** Automatic discovery only resolves `helloworld.sample.svc.cluster.local` on a cluster that already has a `sample` namespace and a `helloworld` Service of its own. Every consumer needs a placeholder for every service it wants to reach. (The [federation runbook](/runbooks/istio-federation-acm/) removes this requirement instead of automating it, at the cost of declaring each imported service explicitly.)
+
 **This project reduces it to a constant:** apply 7 policies once, then add or remove clusters from the mesh by toggling a single label (`meshID: global-mesh`). The policies handle everything automatically, including the n * (n - 1) remote secret distribution.
 
 ## Architecture
 
 ```mermaid
+%% diagram: architecture
 graph TD
     Hub["ACM Hub Cluster"]
 

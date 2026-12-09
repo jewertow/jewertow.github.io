@@ -45,7 +45,68 @@ try {
     heading.id = count === 0 ? slug : `${slug}-${count}`;
   }
 
-const architectureDiagram = document.createRange().createContextualFragment(`
+const manualFlowDiagram = `
+  <section class="flow" aria-label="Manual multi-primary deployment flow without ACM">
+    <ol>
+      <li class="flow-step">
+        <span class="n">1</span>
+        <div>
+          <h4>Install the mesh <span class="mult">on every cluster · &times;n</span></h4>
+          <div class="chain">
+            <span class="box">OSSM operator</span><span class="to">&rarr;</span>
+            <span class="box">istio-system namespace<small>network label</small></span><span class="to">&rarr;</span>
+            <span class="box">cacerts Secret<small>same root CA on every cluster</small></span><span class="to">&rarr;</span>
+            <span class="box">IstioCNI</span><span class="to">&rarr;</span>
+            <span class="box">Istio CR<small>clusterName, network</small></span>
+          </div>
+        </div>
+      </li>
+      <li class="flow-step">
+        <span class="n">2</span>
+        <div>
+          <h4>East-west gateway <span class="mult">on every cluster · &times;n</span></h4>
+          <div class="chain">
+            <span class="box">Gateway :15443</span><span class="to">&rarr;</span>
+            <span class="box">LoadBalancer assigns an address</span>
+          </div>
+        </div>
+      </li>
+      <li class="flow-gate">Wait for every cluster &mdash; a remote secret cannot be minted until that cluster's control plane and reader service account exist</li>
+      <li class="flow-step manual">
+        <span class="n">3</span>
+        <div>
+          <h4>Mint a credential, by hand <span class="mult">&times;n</span></h4>
+          <div class="chain"><span class="box wide"><code>istioctl create-remote-secret --context=&lt;cluster&gt; --name=&lt;cluster&gt;</code><small>bearer token + API server URL + CA bundle</small></span></div>
+          <p class="note">A long-lived credential for another cluster's API server, produced on your laptop. Nothing rotates it, and it is the one artefact here that must never be committed to Git.</p>
+        </div>
+      </li>
+      <li class="flow-step">
+        <span class="n">4</span>
+        <div>
+          <h4>Apply each credential to every other cluster <span class="mult warn">&times;n(n&minus;1)</span></h4>
+          <div class="chain"><span class="box wide">Secret in istio-system<small>labelled istio/multiCluster=true</small></span></div>
+          <p class="note">Every istiod now holds credentials for, and needs network reach to, every other cluster's API server.</p>
+        </div>
+      </li>
+      <li class="flow-step">
+        <span class="n">5</span>
+        <div>
+          <h4>Stub services, on every consumer <span class="mult warn">&times;services &times;(n&minus;1)</span></h4>
+          <div class="chain"><span class="box wide">Namespace + Service<small>same name as the real one</small></span></div>
+          <p class="note">Automatic discovery resolves a host only where the same namespace and Service already exist locally, so every consumer needs a placeholder for every service it wants to reach.</p>
+        </div>
+      </li>
+      <li class="flow-churn">
+        <strong>And it never settles</strong>
+        <span>a token expires or is rotated &rarr; re-mint it and redistribute to n&minus;1 clusters</span>
+        <span>a cluster joins &rarr; n new secrets on it, and one more on each of the n existing</span>
+        <span>a cluster leaves &rarr; delete its secret from n&minus;1 clusters</span>
+      </li>
+    </ol>
+  </section>
+`;
+
+const architectureFragment = `
   <section class="architecture" aria-label="ACM and Istio architecture diagram">
     <div class="arch-group">
       <h3>ACM hub cluster</h3>
@@ -81,10 +142,21 @@ const architectureDiagram = document.createRange().createContextualFragment(`
       </div>
     </div>
   </section>
-`);
+`;
+
+// Each mermaid block declares which hand-built diagram replaces it with a
+// `%% diagram: <name>` comment on its first line. Mermaid treats it as a comment, so the
+// block still renders as a real diagram anywhere else the Markdown is read.
+const diagrams = {
+  "architecture": architectureFragment,
+  "manual-flow": manualFlowDiagram,
+};
 
 for (const code of [...root.querySelectorAll("code.language-mermaid")]) {
-  code.closest("pre")?.replaceWith(architectureDiagram.cloneNode(true));
+  const name = code.textContent.match(/^%%\s*diagram:\s*([\w-]+)/m)?.[1];
+  const html = diagrams[name];
+  if (!html) continue;
+  code.closest("pre")?.replaceWith(document.createRange().createContextualFragment(html));
 }
 
   for (const pre of [...root.querySelectorAll("pre")]) {
