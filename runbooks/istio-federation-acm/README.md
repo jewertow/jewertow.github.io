@@ -26,6 +26,68 @@ cluster means creating ten remote gateways on it and one on each of the ten exis
 and every one of those needs the peer's east-west gateway address, which nobody knows until the
 load balancer is provisioned.
 
+### What it takes without ACM
+
+The object count is only half of it. The other half is that the steps are strictly ordered, they
+span clusters, and one of them runs on your laptop:
+
+```mermaid
+%% diagram: manual-flow
+flowchart TD
+    subgraph S1["Step 1 · install the mesh — on every cluster (x n)"]
+        direction LR
+        A1["OSSM operator"] --> A2["istio-system namespace\nnetwork label"]
+        A2 --> A3["cacerts Secret\nsame root CA everywhere"]
+        A3 --> A4["IstioCNI"]
+        A4 --> A5["Istio CR\nnetwork, DNS capture"]
+    end
+
+    subgraph S2["Step 2 · east-west gateway — on every cluster (x n)"]
+        direction LR
+        B1["Gateway :15443\nauto-passthrough"] --> B2["LoadBalancer\nassigns an address"]
+    end
+
+    GATE{{"Wait for every cluster\nno cluster can be wired to a peer\nuntil that peer has an address"}}
+
+    C1["Step 3 · read each address out, by hand (x n)\nkubectl get svc eastwestgateway-istio -o jsonpath=..."]
+
+    subgraph S4["Step 4 · wire every cluster to every peer (x n(n-1))"]
+        direction LR
+        D1["istio-remote Gateway\npeer address pasted in"] --> D2["WorkloadEntry\nnetwork: network-peer"]
+    end
+
+    E1["Step 5 · export, on the owning cluster (x services)\nIstio Gateway cross-network-exports — add the hostname"]
+
+    F1["Step 6 · import, on every consumer (x services x n-1)\nServiceEntry — hosts, ports, STATIC,\nspiffe:// identity, workloadSelector"]
+
+    CHURN["And it never settles\naddress changes: redo step 4 on n-1 clusters\ncluster joins: 2(n-1) new objects, then re-import\ncluster leaves: delete those, and every ServiceEntry naming it"]
+
+    A5 --> B1
+    B2 --> GATE
+    GATE --> C1
+    C1 -. "copy and paste — nothing validates it" .-> D1
+    D2 --> E1
+    E1 --> F1
+    D2 -. "labels must match exactly" .-> F1
+    F1 --> CHURN
+    CHURN -. "start again at step 3" .-> C1
+```
+
+Three things in that flow are what the policies exist to remove.
+
+**The gate.** Nothing cross-cluster can be configured until every cluster's load balancer has an
+address, so the fleet has to be built in two passes with a synchronisation point between them.
+`gateway-address` and `remote-networks` turn that into an event: a cluster publishes its address
+when it has one, and every peer is reconfigured when it arrives.
+
+**The hop through your laptop.** Step 3 has no Kubernetes representation at all — an address is
+read out of one cluster and pasted into n−1 others. It is unvalidated, it goes stale silently
+when a load balancer is reprovisioned, and it is the only step that cannot be put in Git.
+
+**The label handshake.** A `ServiceEntry` written in step 6 is inert unless its `workloadSelector`
+matches labels written in step 4, on a different cluster, possibly by a different person. Nothing
+reports the mismatch; the service simply has no endpoints.
+
 **This runbook reduces it to one object per service.** You create a `ServiceEntry` on the hub,
 label it with the cluster that owns the service, and point it at a `Placement` naming the
 clusters that should see it. ACM Governance policies derive everything else and keep it correct
@@ -56,6 +118,7 @@ PolicySet and its PlacementBinding. Everything here runs on managed clusters.
 ## Architecture
 
 ```mermaid
+%% diagram: architecture
 graph TD
     Hub["ACM Hub Cluster\nServiceEntry CRD only, no istiod"]
 
