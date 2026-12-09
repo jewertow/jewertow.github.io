@@ -435,19 +435,6 @@ kubectl exec -n frontend deploy/curl -c curl -- \
 You should get a reply from `helloworld-v1`, over end-to-end mTLS, from a cluster that has no
 `backend` namespace.
 
-### Step 16: Verify withdrawal
-
-Delete the hub `ServiceEntry`:
-
-```bash
-kubectl delete serviceentry helloworld-backend -n global-mesh-policies
-```
-
-The hub templates re-resolve, the derived objects drop out of the rendered policies, and
-`pruneObjectBehavior: DeleteIfCreated` removes them from the spokes. Within a minute the
-`ServiceEntry` is gone from the frontend cluster, the hostname is gone from the backend cluster's
-gateway, and the call from Step 15 fails again.
-
 ## Cleanup
 
 Every `ConfigurationPolicy` in this set sets `pruneObjectBehavior: DeleteIfCreated`, so removing a
@@ -470,6 +457,16 @@ Three properties of that behaviour are worth knowing before you rely on it:
   `IstioCNI` finalizers while they are pruned, and leaving it in place means the cluster is ready
   to be rebuilt in another mesh topology without reinstalling anything.
 
+### Removing exported service
+
+```bash
+kubectl delete serviceentry helloworld-backend -n global-mesh-policies
+```
+
+The hub templates re-resolve, the derived objects drop out of the rendered policies, and
+`pruneObjectBehavior: DeleteIfCreated` removes them from the spokes. Within a minute the
+`ServiceEntry` is gone from the frontend cluster, and the hostname is gone from the backend cluster's gateway.
+
 ### Removing one cluster from the mesh
 
 Dropping the labels de-selects the cluster from the Placement, which deletes its replicated
@@ -479,8 +476,7 @@ policies and triggers pruning on that spoke:
 kubectl label managedcluster <cluster-name> meshID- mesh-role-
 ```
 
-Confirm on the cluster itself that nothing is left behind. Every one of these should report no
-resources:
+Confirm on the cluster itself that nothing is left behind. Every one of these should report no resources:
 
 ```bash
 export KUBECONFIG=<path-to-that-cluster-kubeconfig>
