@@ -172,9 +172,9 @@ To provide your own CA instead, skip this step and create a `kubernetes.io/tls` 
 
 ```bash
 kubectl apply \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/certificates/clusterissuer-selfsigned.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/certificates/certificate-root-ca.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/certificates/certificate-istio-ca.yaml
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/certificates/clusterissuer-selfsigned.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/certificates/certificate-root-ca.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/certificates/certificate-istio-ca.yaml
 ```
 
 ```bash
@@ -232,22 +232,22 @@ they resolve their templates as a dedicated ServiceAccount instead
 (`spec.hubTemplateOptions.serviceAccountName`).
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/hub-template-rbac.yaml
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/hub-template-rbac.yaml
 ```
 
 ### Step 6: Apply all policies
 
 ```bash
 kubectl apply \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/servicemeshoperator.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/ca-certificate.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/cni.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/control-plane.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/east-west-gateway.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/gateway-address.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/remote-networks.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/service-export.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/policies/service-import.yaml
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/servicemeshoperator.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/ca-certificate.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/cni.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/control-plane.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/east-west-gateway.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/gateway-address.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/remote-networks.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/service-export.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/policies/service-import.yaml
 ```
 
 This creates nine policies in `global-mesh-policies`:
@@ -340,7 +340,7 @@ kubectl create namespace sample-policies
 ### Step 10: Create the application Placements
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/applications/placement.yaml
+kubectl apply -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/applications/placement.yaml
 ```
 
 ### Step 11: Deploy the applications
@@ -351,8 +351,8 @@ clusters. Neither namespace exists on the other cluster.
 
 ```bash
 kubectl apply \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/applications/backend.yaml \
-  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/main/runbooks/federation/applications/frontend.yaml
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/applications/backend.yaml \
+  -f https://raw.githubusercontent.com/jewertow/jewertow.github.io/refs/heads/federation/runbooks/federation/applications/frontend.yaml
 ```
 
 ```bash
